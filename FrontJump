@@ -1,1 +1,0 @@
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Blikc02/FrontJump-MyVer/refs/heads/main/FrontJump.lua?token=GHSAT0AAAAAAESMA5U6NLCGAR5APDZZFFOO2YL63GA"))()
