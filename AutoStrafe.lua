@@ -7,7 +7,7 @@ local repstorage = game:GetService("ReplicatedStorage")
 getgenv().Evade = getgenv().Evade or {}
 local cfg = getgenv().Evade
 cfg.topSpeed = 40
-cfg.maxSpeed = 6
+cfg.maxSpeed = 60
 
 local funcs = require(repstorage:WaitForChild("Objects").Game.Character.Client.Movement.MoveFunction.Functions)
 
