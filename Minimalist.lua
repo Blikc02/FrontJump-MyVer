@@ -3,14 +3,16 @@
 
 	Executor script. Paste into your executor and execute.
 
-	Menu (top-left, draggable, minimize with the "–" button):
+	Menu (centered, draggable, minimize with the "–" button):
 	  - NPC ESP          : red Highlight through walls on NPCs
 	  - Instant Interact : every ProximityPrompt is forced to HoldDuration 0,
 	                       so pressing E interacts immediately
 	  - Noclip           : walk through walls and props
 	  - CFrame Move      : fly with WASD, Space up, Left Ctrl down
 
-	K toggles the ESP. Right Alt hides/shows the whole menu.
+	Every feature has a key chip on the right of its button: left-click the chip
+	and press a key to bind it, right-click the button (or its chip) to unbind.
+	No feature is bound by default. Right Alt hides/shows the whole menu.
 
 	CFrame Move stays level: WASD follows the camera but ignores its pitch, so
 	looking up or down never lifts or sinks you. Set the speed in the box at the
@@ -25,7 +27,6 @@ local StarterGui = game:GetService("StarterGui")
 local LocalPlayer = Players.LocalPlayer
 
 local CONFIG = {
-	ToggleKey = Enum.KeyCode.K,
 	UiToggleKey = Enum.KeyCode.RightAlt,
 
 	MaxDistance = 1500,
@@ -382,7 +383,8 @@ local MENU_MINIMIZED = UDim2.fromOffset(190, 30)
 local frame = Instance.new("Frame")
 frame.Name = "Menu"
 frame.Size = MENU_EXPANDED
-frame.Position = UDim2.fromOffset(16, 16)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.new(0.5, 0, 0.5, 0)
 frame.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
 frame.BorderSizePixel = 0
 frame.Active = true
@@ -452,7 +454,61 @@ end)
 
 local refreshButtons -- forward declaration
 
-local function makeToggle(text, order, onClick)
+-- Keybinds: one per feature. The chip on the right of a button shows its key.
+local bindEntries = {}
+local listeningFor = nil
+
+local keyAliases = {
+	LeftControl = "LCtrl",
+	RightControl = "RCtrl",
+	LeftShift = "LShift",
+	RightShift = "RShift",
+	LeftAlt = "LAlt",
+	RightAlt = "RAlt",
+	Comma = ",",
+	Period = ".",
+	Semicolon = ";",
+	Slash = "/",
+	Tab = "Tab",
+}
+
+local function keyLabel(keyCode)
+	if not keyCode then
+		return "-"
+	end
+	local name = keyCode.Name
+	if keyAliases[name] then
+		return keyAliases[name]
+	end
+	if #name > 5 then
+		return name:sub(1, 5)
+	end
+	return name
+end
+
+local function redrawBinds()
+	for _, entry in pairs(bindEntries) do
+		if listeningFor == entry then
+			entry.chip.Text = "..."
+			entry.chip.BackgroundColor3 = Color3.fromRGB(126, 94, 40)
+		else
+			entry.chip.Text = keyLabel(entry.key)
+			entry.chip.BackgroundColor3 = entry.key
+					and Color3.fromRGB(58, 58, 72)
+				or Color3.fromRGB(42, 42, 52)
+		end
+	end
+end
+
+local function clearBind(entry)
+	entry.key = nil
+	if listeningFor == entry then
+		listeningFor = nil
+	end
+	redrawBinds()
+end
+
+local function makeToggle(id, text, order, onClick)
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, -16, 0, 30)
 	button.Position = UDim2.new(0, 8, 0, 32 + (order - 1) * 36)
@@ -460,7 +516,7 @@ local function makeToggle(text, order, onClick)
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
 	button.Font = Enum.Font.GothamSemibold
-	button.TextSize = 13
+	button.TextSize = 12
 	button.TextColor3 = Color3.fromRGB(232, 232, 238)
 	button.Text = text
 	button.Parent = frame
@@ -468,6 +524,43 @@ local function makeToggle(text, order, onClick)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 6)
 	corner.Parent = button
+
+	-- key chip: click to bind, right-click to unbind
+	local chip = Instance.new("TextButton")
+	chip.Name = "Keybind"
+	chip.Size = UDim2.fromOffset(28, 16)
+	chip.Position = UDim2.new(1, -34, 0.5, -8)
+	chip.BackgroundColor3 = Color3.fromRGB(42, 42, 52)
+	chip.BorderSizePixel = 0
+	chip.AutoButtonColor = false
+	chip.Font = Enum.Font.GothamBold
+	chip.TextSize = 10
+	chip.TextColor3 = Color3.fromRGB(232, 232, 238)
+	chip.Text = "-"
+	chip.ZIndex = 2
+	chip.Parent = button
+
+	local chipCorner = Instance.new("UICorner")
+	chipCorner.CornerRadius = UDim.new(0, 4)
+	chipCorner.Parent = chip
+
+	local entry = { chip = chip, toggle = onClick }
+	bindEntries[id] = entry
+
+	chip.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			listeningFor = entry
+			redrawBinds()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			clearBind(entry)
+		end
+	end)
+
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			clearBind(entry)
+		end
+	end)
 
 	button.MouseButton1Click:Connect(function()
 		onClick()
@@ -479,7 +572,7 @@ end
 
 local buttons = {}
 
-local espButton = makeToggle("NPC ESP: ON", 1, function()
+local espButton = makeToggle("esp", "NPC ESP", 1, function()
 	state.esp = not state.esp
 	if state.esp then
 		scan()
@@ -491,7 +584,7 @@ local espButton = makeToggle("NPC ESP: ON", 1, function()
 end)
 buttons[#buttons + 1] = espButton
 
-local interactButton = makeToggle("Instant Interact: ON", 2, function()
+local interactButton = makeToggle("interact", "Instant Interact", 2, function()
 	state.instantInteract = not state.instantInteract
 	if state.instantInteract then
 		applyAllPrompts()
@@ -502,7 +595,7 @@ local interactButton = makeToggle("Instant Interact: ON", 2, function()
 end)
 buttons[#buttons + 1] = interactButton
 
-local noclipButton = makeToggle("Noclip: OFF", 3, function()
+local noclipButton = makeToggle("noclip", "Noclip", 3, function()
 	state.noclip = not state.noclip
 	if not state.noclip then
 		applyNoclip()
@@ -511,7 +604,7 @@ local noclipButton = makeToggle("Noclip: OFF", 3, function()
 end)
 buttons[#buttons + 1] = noclipButton
 
-local moveButton = makeToggle("CFrame Move: OFF", 4, function()
+local moveButton = makeToggle("move", "CFrame Move", 4, function()
 	state.cframeMove = not state.cframeMove
 	notify(state.cframeMove and "CFrame Move enabled" or "CFrame Move disabled")
 end)
@@ -560,22 +653,19 @@ speedBox.FocusLost:Connect(function()
 end)
 
 function refreshButtons()
-	espButton.Text = "NPC ESP: " .. (state.esp and "ON" or "OFF")
 	espButton.BackgroundColor3 = state.esp and Color3.fromRGB(52, 120, 72) or Color3.fromRGB(40, 40, 50)
 
-	interactButton.Text = "Instant Interact: " .. (state.instantInteract and "ON" or "OFF")
 	interactButton.BackgroundColor3 = state.instantInteract
 			and Color3.fromRGB(52, 120, 72)
 		or Color3.fromRGB(40, 40, 50)
 
-	noclipButton.Text = "Noclip: " .. (state.noclip and "ON" or "OFF")
 	noclipButton.BackgroundColor3 = state.noclip and Color3.fromRGB(52, 120, 72) or Color3.fromRGB(40, 40, 50)
 
-	moveButton.Text = "CFrame Move: " .. (state.cframeMove and "ON" or "OFF")
 	moveButton.BackgroundColor3 = state.cframeMove and Color3.fromRGB(52, 120, 72) or Color3.fromRGB(40, 40, 50)
 end
 
 refreshButtons()
+redrawBinds()
 
 local minimized = false
 
@@ -621,6 +711,25 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	-- a key press while a chip is listening becomes that feature's bind
+	if listeningFor then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			local entry = listeningFor
+			listeningFor = nil
+			if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.Unknown then
+				-- one key can only belong to one feature
+				for _, other in pairs(bindEntries) do
+					if other ~= entry and other.key == input.KeyCode then
+						other.key = nil
+					end
+				end
+				entry.key = input.KeyCode
+			end
+			redrawBinds()
+		end
+		return
+	end
+
 	if input.KeyCode == CONFIG.UiToggleKey then
 		gui.Enabled = not gui.Enabled
 		return
@@ -629,19 +738,14 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.KeyCode ~= CONFIG.ToggleKey then
-		return
-	end
 
-	state.esp = not state.esp
-	if state.esp then
-		scan()
-		notify("ESP enabled")
-	else
-		clearEsp()
-		notify("ESP disabled")
+	for _, entry in pairs(bindEntries) do
+		if entry.key and entry.key == input.KeyCode then
+			entry.toggle()
+			refreshButtons()
+			return
+		end
 	end
-	refreshButtons()
 end)
 
-notify("Loaded - " .. CONFIG.ToggleKey.Name .. " ESP, " .. CONFIG.UiToggleKey.Name .. " menu")
+notify("Loaded - " .. CONFIG.UiToggleKey.Name .. " toggles the menu")
