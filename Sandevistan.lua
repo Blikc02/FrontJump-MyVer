@@ -20,7 +20,7 @@ local MOUSE_SENSITIVITY = 0.0060
 local JUMP_HEIGHT = 20
 local JUMP_DURATION = 1
 local RECORD_INTERVAL = 1/30
-local PLAYBACK_SPEED = 300
+local PLAYBACK_SPEED = 1000
 
 -- EFFECT SETTINGS
 local AFTERIMAGE_INTERVAL = 0.00001
@@ -143,7 +143,7 @@ local speedBox = Instance.new("TextBox")
 speedBox.Position = UDim2.fromOffset(15, 137)
 speedBox.Size = UDim2.new(1, -30, 0, 25)
 speedBox.BackgroundColor3 = Color3.fromRGB(35,35,45)
-speedBox.Text = "300"
+speedBox.Text = "1000"
 speedBox.TextColor3 = Color3.new(1,1,1)
 speedBox.Font = Enum.Font.Gotham
 speedBox.TextSize = 12
